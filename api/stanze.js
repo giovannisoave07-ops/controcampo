@@ -1,5 +1,7 @@
 const { RoomServiceClient } = require('livekit-server-sdk');
 
+const utente = require('./_utente');
+
 module.exports = async (req, res) => {
   const { LIVEKIT_URL: url, LIVEKIT_API_KEY: key, LIVEKIT_API_SECRET: secret } = process.env;
   res.setHeader('Cache-Control', 'no-store');
@@ -11,6 +13,7 @@ module.exports = async (req, res) => {
       return { id: r.name, persone: r.numParticipants, ...m };
     }).filter(r => r.nome);
     if (req.method !== 'POST') return res.status(200).json(aperte);
+    if (!(await utente(req))) return res.status(401).json({ errore: 'Devi accedere' });
     const pulito = v => String(v || '').trim().slice(0, 60);
     const b = req.body || {};
     const m = { nome: pulito(b.nome), cerco: pulito(b.cerco), sala: b.sala === 'english' ? 'english' : 'prove' };

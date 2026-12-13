@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Controcampo</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
 <style>
@@ -36,6 +37,15 @@ select{font:inherit;border-radius:.75rem;padding:.6rem;max-width:18rem}meter{wid
 <a class="porta" href="/?sala=english"><h2>Sala English</h2><p>Rehearse and tape in English.</p></a>
 </div>
 </main>
+<main id="accesso" hidden>
+<h1>Entra in sala</h1>
+<form id="login" style="max-width:28rem">
+<label>La tua email<input type="email" name="email" required></label>
+<label style="display:block"><input type="checkbox" required style="width:auto"> Ho almeno 18 anni e ho letto l'<a href="/privacy.html" target="_blank" style="color:inherit">informativa privacy</a></label>
+<button>Mandami il link di accesso</button>
+<p id="esito" role="status"></p>
+</form>
+</main>
 <main id="sala" hidden>
 <h1 id="titolo"></h1>
 <div class="due">
@@ -61,19 +71,36 @@ select{font:inherit;border-radius:.75rem;padding:.6rem;max-width:18rem}meter{wid
 <label>Microfono<select id="mic"></select></label>
 <label>Livello voce<meter id="livello" min="0" max="1" value="0"></meter></label>
 </div>
-<div class="comandi"><button id="prova">Controlla camera e microfono</button><button id="entra">Entra nella stanza</button><button id="copia">Invita una spalla</button><button id="rec" hidden>Ciak, registra</button></div>
+<div class="comandi"><button id="prova">Controlla camera e microfono</button><button id="entra">Entra nella stanza</button><button id="copia">Invita una spalla</button><button id="rec" hidden>Ciak, registra</button><button id="segnala" hidden>Segnala</button></div>
 <p id="stato" role="status"></p>
 <h2>I tuoi take</h2>
 <p>Restano qui finché non chiudi la pagina: scarica quelli che vuoi tenere.</p>
 <ol id="elenco"></ol>
 </main>
+<footer><p><a href="/privacy.html">Privacy</a> <button id="esci" hidden>Esci</button></p></footer>
 <script>
 const $ = id => document.getElementById(id);
 const dici = t => $('stato').textContent = t;
 const pagina = new URL(location.href);
 const sala = pagina.searchParams.get('sala');
 const stanza = pagina.searchParams.get('stanza');
-$(stanza ? 'studio' : sala ? 'sala' : 'ingresso').hidden = false;
+let db, partner;
+async function intestazioni() {
+  const { data } = await db.auth.getSession();
+  return { Authorization: 'Bearer ' + data.session?.access_token };
+}
+async function avvio() {
+  const c = await (await fetch('/api/config')).json();
+  db = supabase.createClient(c.url, c.key);
+  const { data } = await db.auth.getSession();
+  $('esci').hidden = !data.session;
+  const vista = !sala && !stanza ? 'ingresso' : !data.session ? 'accesso' : stanza ? 'studio' : 'sala';
+  $(vista).hidden = false;
+  if (vista === 'sala') {
+    $('titolo').textContent = sala === 'english' ? 'Sala English' : 'Sala Prove';
+    aggiorna(); setInterval(aggiorna, 15000);
+  }
+}
 
 function nuovo(tag, testo) { const e = document.createElement(tag); e.textContent = testo; return e; }
 async function aggiorna() {
@@ -93,16 +120,25 @@ async function aggiorna() {
     }
   } catch (e) { $('lista').textContent = 'Non riesco a caricare le stanze.'; }
 }
-if (sala && !stanza) {
-  $('titolo').textContent = sala === 'english' ? 'Sala English' : 'Sala Prove';
-  aggiorna(); setInterval(aggiorna, 15000);
-}
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await db.auth.signInWithOtp({ email: e.target.email.value, options: { emailRedirectTo: location.href } });
+  $('esito').textContent = error ? 'Invio non riuscito, riprova tra poco.' : 'Controlla la posta e apri il link.';
+};
+$('esci').onclick = async () => { await db.auth.signOut(); location.href = '/'; };
+$('segnala').onclick = async () => {
+  const testo = prompt('Cosa è successo?');
+  if (!testo) return;
+  const { error } = await db.from('segnalazioni').insert({ stanza, segnalato: partner, testo });
+  dici(error ? 'Segnalazione non inviata.' : 'Segnalazione inviata, grazie.');
+};
+avvio().catch(() => document.body.append('Il sito non riesce a partire: controlla la configurazione.'));
 $('crea').onsubmit = async e => {
   e.preventDefault();
   const bottone = e.target.querySelector('button');
   bottone.disabled = true;
   try {
-    const r = await fetch('/api/stanze', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const r = await fetch('/api/stanze', { method: 'POST', headers: { 'Content-Type': 'application/json', ...await intestazioni() },
       body: JSON.stringify({ ...Object.fromEntries(new FormData(e.target)), sala }) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.errore);
@@ -156,7 +192,7 @@ $('entra').onclick = async () => {
   try {
     audio = new AudioContext();
     mix = audio.createMediaStreamDestination();
-    const r = await fetch('/api/token?stanza=' + pagina.searchParams.get('stanza'));
+    const r = await fetch('/api/token?stanza=' + stanza, { headers: await intestazioni() });
     const dati = await r.json();
     if (!r.ok) throw new Error(dati.errore);
     const room = new LivekitClient.Room();
@@ -165,9 +201,12 @@ $('entra').onclick = async () => {
       if (t.kind === 'video') { t.attach($('spalla')); $('spalla').hidden = false; }
       else { document.body.append(t.attach()); unisci(t.mediaStreamTrack); }
     });
+    room.on('participantConnected', p => partner = p.identity);
     room.on('participantDisconnected', () => { $('spalla').hidden = true; dici('La spalla è uscita.'); });
     await room.connect(dati.url, dati.token);
     await room.startAudio();
+    room.remoteParticipants.forEach(p => partner = p.identity);
+    $('segnala').hidden = false;
     const cam = $('cam').value, mic = $('mic').value;
     fermaProva();
     await room.localParticipant.setCameraEnabled(true, { deviceId: cam || undefined, resolution: { width: 1920, height: 1080 } });
