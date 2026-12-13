@@ -58,6 +58,17 @@ select{font:inherit;border-radius:.75rem;padding:.6rem;max-width:18rem}meter{wid
 <p id="errore" role="alert"></p>
 </form>
 </div>
+<h2 style="margin-top:2.5rem">Appuntamenti</h2>
+<div class="due">
+<div class="larga" id="appuntamenti" aria-live="polite"></div>
+<form class="stretta" id="fissa" style="border-radius:1.5rem;padding:1.75rem">
+<label>Il tuo nome<input name="nome" required maxlength="40"></label>
+<label>Quando<input type="datetime-local" name="quando" required></label>
+<label>Cosa ti serve<input name="note" required maxlength="200"></label>
+<button>Pubblica appuntamento</button>
+<p id="avviso" role="status"></p>
+</form>
+</div>
 </main>
 <main id="studio" hidden>
 <p>Usa le cuffie.</p>
@@ -89,6 +100,55 @@ async function intestazioni() {
   const { data } = await db.auth.getSession();
   return { Authorization: 'Bearer ' + data.session?.access_token };
 }
+let mioId;
+async function agenda() {
+  const box = $('appuntamenti');
+  const { data, error } = await db.from('appuntamenti').select().eq('sala', sala)
+    .gte('quando', new Date(Date.now() - 3600000).toISOString()).order('quando');
+  if (error) { box.textContent = 'Non riesco a caricare gli appuntamenti.'; return; }
+  box.textContent = data.length ? '' : 'Nessun appuntamento. Proponi il primo.';
+  for (const a of data) {
+    const riga = nuovo('div', ''), info = nuovo('div', ''), bottoni = nuovo('div', '');
+    riga.className = 'riga';
+    const quando = new Date(a.quando).toLocaleString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    info.append(nuovo('h2', quando), nuovo('span', a.nome + ': ' + a.note + (a.spalla ? '. Con ' + a.nome_spalla : '')));
+    const tasto = (testo, azione) => {
+      const b = nuovo('button', testo);
+      b.onclick = async () => {
+        b.disabled = true;
+        const r = await azione();
+        $('avviso').textContent = r.error || !r.data.length ? 'Operazione non riuscita.' : '';
+        agenda();
+      };
+      bottoni.append(b, ' ');
+    };
+    const riga_ = () => db.from('appuntamenti');
+    const mio = a.autore === mioId, sonoSpalla = a.spalla === mioId;
+    if ((mio && a.spalla) || sonoSpalla) {
+      const link = nuovo('a', 'Entra nella stanza ');
+      link.href = '/?stanza=app-' + String(a.id).padStart(6, '0');
+      bottoni.append(link);
+    }
+    if (mio) tasto('Annulla', () => riga_().delete().eq('id', a.id).select());
+    else if (sonoSpalla) tasto('Non posso più', () => riga_().update({ spalla: null, nome_spalla: null }).eq('id', a.id).select());
+    else if (!a.spalla) tasto('Ci sono', async () => {
+      const nome = prompt('Il tuo nome?');
+      if (!nome) return { data: [1] };
+      return riga_().update({ spalla: mioId, nome_spalla: nome.slice(0, 40) }).eq('id', a.id).select();
+    });
+    riga.append(info, bottoni);
+    box.append(riga);
+  }
+}
+$('fissa').onsubmit = async e => {
+  e.preventDefault();
+  const v = Object.fromEntries(new FormData(e.target));
+  const quando = new Date(v.quando);
+  if (quando < new Date()) { $('avviso').textContent = 'Scegli un orario futuro.'; return; }
+  const { error } = await db.from('appuntamenti').insert({ ...v, quando: quando.toISOString(), sala });
+  $('avviso').textContent = error ? 'Non pubblicato, riprova.' : 'Pubblicato.';
+  if (!error) { e.target.reset(); agenda(); }
+};
 async function avvio() {
   const c = await (await fetch('/api/config')).json();
   db = supabase.createClient(c.url, c.key);
@@ -99,6 +159,8 @@ async function avvio() {
   if (vista === 'sala') {
     $('titolo').textContent = sala === 'english' ? 'Sala English' : 'Sala Prove';
     aggiorna(); setInterval(aggiorna, 15000);
+    mioId = data.session.user.id;
+    agenda(); setInterval(agenda, 30000);
   }
 }
 

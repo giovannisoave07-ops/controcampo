@@ -10,6 +10,13 @@ module.exports = async (req, res) => {
   try {
     const u = await utente(req);
     if (!u) return res.status(401).json({ errore: 'Devi accedere' });
+    if (stanza.startsWith('app-')) {
+      const id = Number(stanza.slice(4));
+      if (!Number.isInteger(id)) return res.status(400).json({ errore: 'Stanza non valida' });
+      const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/appuntamenti?select=id&id=eq.${id}&or=(autore.eq.${u.id},spalla.eq.${u.id})`,
+        { headers: { apikey: process.env.SUPABASE_KEY, Authorization: req.headers.authorization } });
+      if (!r.ok || !(await r.json()).length) return res.status(403).json({ errore: 'Non è il tuo appuntamento' });
+    }
     await new RoomServiceClient(url.replace('wss://', 'https://'), key, secret)
       .createRoom({ name: stanza, maxParticipants: 2 });
     const t = new AccessToken(key, secret, { identity: u.id, ttl: '2h' });
