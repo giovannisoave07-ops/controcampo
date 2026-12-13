@@ -59,16 +59,28 @@ video{border-radius:.3rem;background:#000}
 .tavola{padding:2rem 1rem;text-align:center;font:700 1.8rem Oswald,system-ui,sans-serif;background:#111}
 @keyframes batti{to{transform:rotate(0)}}@keyframes via{to{opacity:0;visibility:hidden}}
 @media(prefers-reduced-motion:reduce){.ciak{display:none}}
+.porta{background:linear-gradient(0deg,#000d,#0003),url(/img/prove.jpg) center/cover,linear-gradient(105deg,#e08a2e,#6b2d14 40%,#0d0f14 85%)}
+.porta+.porta{background:linear-gradient(0deg,#000d,#0003),url(/img/english.jpg) center/cover,linear-gradient(255deg,#2f9aa8,#123c52 40%,#0d0f14 85%)}
+html{background:#17132b}
+h1,h2,.marchio,.passi strong{font-family:'Bricolage Grotesque',system-ui,sans-serif;text-transform:none;letter-spacing:-.02em}
+.porte{grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))}
+.porta,.porta+.porta{aspect-ratio:auto;min-height:27rem;border:0;outline:0;border-radius:16rem 16rem 1.5rem 1.5rem;align-items:center;text-align:center}
+.porta{background:linear-gradient(0deg,#000c,#0000 70%),url(/img/prove.jpg) center/cover,linear-gradient(180deg,#ff6a4d,#5a2033)}
+.porta+.porta{background:linear-gradient(0deg,#000c,#0000 70%),url(/img/english.jpg) center/cover,linear-gradient(180deg,#35d0ba,#143f52)}
+.passi li,#fissa,.riga,nav span a{background:#2a2347;border-radius:1.5rem}nav,footer{border-color:#3a3260}
+#crea{background:#ff6a4d;border-radius:1.5rem}button,a.scarica,nav span a{border-radius:2rem}#rec{background:#ff6a4d;color:#17132b}
+video{border-radius:1.5rem}
+@media(max-width:40rem){.porta,.porta+.porta{min-height:18rem;border-radius:10rem 10rem 1.5rem 1.5rem}}
 </style>
 </head>
 <body>
-<nav><a class="marchio" href="/">Controcampo</a><span><a href="/?sala=prove">Sala Prove</a><a href="/?sala=english">Sala English</a></span></nav>
+<nav><a class="marchio" href="/">Controcampo</a><span><a href="/?sala=prove">Sala Prove</a><a href="/?sala=english">English Language</a></span></nav>
 <main id="ingresso" hidden>
 <h1>Entra in scena.<br>Qualcuno ti dà la battuta.</h1>
 <p>Scegli dove entrare. Gratis.</p>
 <div class="porte">
 <a class="porta" href="/?sala=prove"><h2>Sala Prove</h2><p>Trova una stanza aperta, o creane una tua.</p></a>
-<a class="porta" href="/?sala=english"><h2>Sala English</h2><p>Rehearse and tape in English.</p></a>
+<a class="porta" href="/?sala=english"><h2>English Language</h2><p>Rehearse and tape in English.</p></a>
 </div>
 <ol class="passi"><li><strong>Scegli</strong>Entra in una stanza aperta o fissa un appuntamento.</li><li><strong>Prova</strong>La tua spalla ti dà le battute in video.</li><li><strong>Registra</strong>Fai il take e scaricalo.</li></ol>
 </main>
@@ -203,7 +215,7 @@ async function avvio() {
   const vista = !sala && !stanza ? 'ingresso' : !data.session ? 'accesso' : stanza ? 'studio' : 'sala';
   $(vista).hidden = false;
   if (vista === 'sala') {
-    $('titolo').textContent = sala === 'english' ? 'Sala English' : 'Sala Prove';
+    $('titolo').textContent = sala === 'english' ? 'English Language' : 'Sala Prove';
     aggiorna(); setInterval(aggiorna, 15000);
     mioId = data.session.user.id;
     agenda(); setInterval(agenda, 30000);
