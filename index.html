@@ -5,35 +5,104 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Controcampo</title>
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
 <style>
-body{margin:auto;max-width:52rem;padding:1rem;background:#101a29;color:#edf2f7;font:1rem/1.5 system-ui,sans-serif}
-video{width:100%;aspect-ratio:16/9;background:#000;object-fit:contain}
-#spalla{max-width:16rem}
-button{font:inherit;font-weight:600;padding:.6rem 1rem;border:0;border-radius:.4rem;margin:0 .5rem .5rem 0;cursor:pointer}
-a{color:#fff}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:auto;max-width:76rem;padding:1.25rem;background:#17132b;color:#f6f2ff;font:1rem/1.5 'Bricolage Grotesque',system-ui,sans-serif}
+a{color:#f6f2ff}h1{font-size:clamp(2.6rem,7vw,5.5rem);line-height:.95;margin:2rem 0 1rem;font-weight:800}
+h2{font-size:2rem;margin:0 0 .5rem}nav{font-size:1.5rem;font-weight:800}nav a{text-decoration:none}
+.porte{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1.5rem;margin-top:2rem}
+.porta{min-height:27rem;border-radius:16rem 16rem 1.5rem 1.5rem;background:#ff6a4d;color:#17132b;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;padding:2rem;text-decoration:none}
+.porta+.porta{background:#35d0ba}.porta h2{font-size:3.5rem}
+button,a.scarica{font:inherit;font-weight:800;min-height:3rem;padding:0 1.5rem;border:0;border-radius:2rem;background:#f6f2ff;color:#17132b;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
+button:disabled{opacity:.6}#rec{background:#ff6a4d}
+.due{display:flex;flex-wrap:wrap;gap:1.5rem;align-items:flex-start}.larga{flex:2 1 32rem;min-width:0}.stretta{flex:1 1 17rem}
+.riga{background:#2a2347;border-radius:1.5rem;padding:1.25rem 1.5rem;margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+form{background:#ff6a4d;color:#17132b;border-radius:10rem 10rem 1.5rem 1.5rem;padding:4.5rem 1.75rem 1.75rem;display:grid;gap:1rem}
+label{display:grid;gap:.25rem;font-weight:600}input,textarea{font:inherit;border:0;border-radius:.75rem;padding:.75rem;background:#fff;color:#17132b;width:100%}
+video{width:100%;aspect-ratio:16/9;background:#2a2347;border-radius:1.5rem;object-fit:contain}
+.scena{position:relative}#conto{position:absolute;inset:0;display:grid;place-items:center;font-size:8rem;font-weight:800;text-shadow:0 0 1rem #000;pointer-events:none}
+#conto:empty{display:none}.comandi{display:flex;gap:.75rem;flex-wrap:wrap;margin:1rem 0}
 </style>
 </head>
 <body>
-<h1>Controcampo</h1>
-<p>Usa le cuffie. Per provare in due, apri la camera e manda il link alla tua spalla.</p>
-<video id="io" autoplay muted playsinline></video>
-<video id="spalla" autoplay playsinline hidden></video>
-<p>
-<button id="entra">Apri camera ed entra</button>
-<button id="copia">Copia il link di invito</button>
-<button id="rec" hidden>Registra</button>
-<a id="scarica" hidden>Scarica il take</a>
-</p>
-<video id="take" controls playsinline hidden></video>
+<nav><a href="/">Controcampo</a></nav>
+<main id="ingresso" hidden>
+<h1>Entra in scena.<br>Qualcuno ti dà la battuta.</h1>
+<p>Scegli dove entrare. Gratis.</p>
+<div class="porte">
+<a class="porta" href="/?sala=prove"><h2>Sala Prove</h2><p>Trova una stanza aperta, o creane una tua.</p></a>
+<a class="porta" href="/?sala=english"><h2>Sala English</h2><p>Rehearse and tape in English.</p></a>
+</div>
+</main>
+<main id="sala" hidden>
+<h1 id="titolo"></h1>
+<div class="due">
+<div class="larga"><p><strong>Stanze aperte</strong></p><div id="lista" aria-live="polite">Carico le stanze…</div></div>
+<form class="stretta" id="crea">
+<h2>Crea la tua stanza</h2>
+<label>Nome della stanza<input name="nome" required maxlength="60" placeholder="Es. La stanza di Luca"></label>
+<label>Chi cerchi<input name="cerco" maxlength="60"></label>
+<button>Apri la stanza</button>
+<p id="errore" role="alert"></p>
+</form>
+</div>
+</main>
+<main id="studio" hidden>
+<p>Usa le cuffie.</p>
+<div class="due">
+<div class="larga scena"><video id="io" autoplay muted playsinline></video><div id="conto" aria-live="assertive"></div></div>
+<div class="stretta"><video id="spalla" autoplay playsinline hidden></video>
+<label>Copione (lo vedi solo tu)<textarea rows="12" placeholder="Incolla qui le battute"></textarea></label></div>
+</div>
+<div class="comandi"><button id="entra">Apri camera ed entra</button><button id="copia">Invita una spalla</button><button id="rec" hidden>Ciak, registra</button></div>
 <p id="stato" role="status"></p>
+<h2>I tuoi take</h2>
+<p>Restano qui finché non chiudi la pagina: scarica quelli che vuoi tenere.</p>
+<ol id="elenco"></ol>
+</main>
 <script>
 const $ = id => document.getElementById(id);
 const dici = t => $('stato').textContent = t;
 const pagina = new URL(location.href);
-if (!pagina.searchParams.get('stanza')) {
-  pagina.searchParams.set('stanza', crypto.randomUUID().slice(0, 18));
-  history.replaceState(null, '', pagina);
+const sala = pagina.searchParams.get('sala');
+const stanza = pagina.searchParams.get('stanza');
+$(stanza ? 'studio' : sala ? 'sala' : 'ingresso').hidden = false;
+
+function nuovo(tag, testo) { const e = document.createElement(tag); e.textContent = testo; return e; }
+async function aggiorna() {
+  try {
+    const r = await fetch('/api/stanze');
+    if (!r.ok) throw 0;
+    const stanze = (await r.json()).filter(s => s.sala === sala);
+    $('lista').textContent = stanze.length ? '' : 'Ancora nessuna stanza aperta. Apri tu la prima.';
+    for (const s of stanze) {
+      const riga = nuovo('div', ''), info = nuovo('div', ''), b = nuovo('button', s.persone < 2 ? 'Entra' : 'Piena');
+      riga.className = 'riga';
+      info.append(nuovo('h2', s.nome), nuovo('span', (s.cerco ? 'Cerca: ' + s.cerco + '. ' : '') + s.persone + ' di 2 dentro'));
+      b.disabled = s.persone >= 2;
+      b.onclick = () => location.href = '/?stanza=' + s.id;
+      riga.append(info, b);
+      $('lista').append(riga);
+    }
+  } catch (e) { $('lista').textContent = 'Non riesco a caricare le stanze.'; }
 }
+if (sala && !stanza) {
+  $('titolo').textContent = sala === 'english' ? 'Sala English' : 'Sala Prove';
+  aggiorna(); setInterval(aggiorna, 15000);
+}
+$('crea').onsubmit = async e => {
+  e.preventDefault();
+  const bottone = e.target.querySelector('button');
+  bottone.disabled = true;
+  try {
+    const r = await fetch('/api/stanze', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...Object.fromEntries(new FormData(e.target)), sala }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.errore);
+    location.href = '/?stanza=' + d.id;
+  } catch (x) { $('errore').textContent = x.message; bottone.disabled = false; }
+};
 let audio, mix, camera, reg;
 
 $('copia').onclick = async () => {
@@ -71,7 +140,7 @@ $('entra').onclick = async () => {
   }
 };
 
-$('rec').onclick = () => {
+$('rec').onclick = async () => {
   if (reg && reg.state === 'recording') return reg.stop();
   const pezzi = [];
   reg = new MediaRecorder(new MediaStream([camera, ...mix.stream.getAudioTracks()]));
@@ -79,17 +148,29 @@ $('rec').onclick = () => {
   reg.onstop = () => {
     const blob = new Blob(pezzi, { type: reg.mimeType });
     const url = URL.createObjectURL(blob);
-    $('take').src = url; $('take').hidden = false;
-    $('scarica').href = url;
-    $('scarica').download = 'self-tape.' + (blob.type.includes('mp4') ? 'mp4' : 'webm');
-    $('scarica').hidden = false;
+    const li = document.createElement('li');
+    const v = document.createElement('video');
+    v.src = url; v.controls = true; v.playsInline = true;
+    const link = document.createElement('a');
+    link.href = url; link.className = 'scarica'; link.textContent = 'Scarica questo take';
+    link.download = 'take-' + ($('elenco').children.length + 1) + (blob.type.includes('mp4') ? '.mp4' : '.webm');
+    li.append(v, link);
+    $('elenco').append(li);
     $('rec').textContent = 'Registra di nuovo';
-    dici('Take pronto. Scaricalo prima di registrarne un altro.');
+    dici('Take pronto, lo trovi qui sotto.');
   };
+  $('rec').disabled = true;
+  for (const n of [3, 2, 1]) {
+    $('conto').textContent = n;
+    await new Promise(ok => setTimeout(ok, 1000));
+  }
+  $('conto').textContent = '';
+  $('rec').disabled = false;
   reg.start();
   $('rec').textContent = 'Ferma';
   dici('Sto registrando.');
 };
+window.onbeforeunload = e => { if ($('elenco').children.length) e.preventDefault(); };
 </script>
 </body>
 </html>
