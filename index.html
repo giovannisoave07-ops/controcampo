@@ -41,7 +41,7 @@ select{font:inherit;border-radius:.75rem;padding:.6rem;max-width:18rem}meter{wid
 <h1>Entra in sala</h1>
 <form id="login" style="max-width:28rem">
 <label>La tua email<input type="email" name="email" required></label>
-<label style="display:block"><input type="checkbox" required style="width:auto"> Ho almeno 18 anni e ho letto l'<a href="/privacy.html" target="_blank" style="color:inherit">informativa privacy</a></label>
+<label style="display:block"><input type="checkbox" required style="width:auto"> Ho almeno 18 anni e ho letto l'<a href="/privacy.html" target="_blank" style="color:inherit">informativa privacy</a>, e accetto i <a href="/termini.html" target="_blank" style="color:inherit">termini d'uso</a></label>
 <button>Mandami il link di accesso</button>
 <p id="esito" role="status"></p>
 </form>
@@ -77,7 +77,7 @@ select{font:inherit;border-radius:.75rem;padding:.6rem;max-width:18rem}meter{wid
 <p>Restano qui finché non chiudi la pagina: scarica quelli che vuoi tenere.</p>
 <ol id="elenco"></ol>
 </main>
-<footer><p><a href="/privacy.html">Privacy</a> <button id="esci" hidden>Esci</button></p></footer>
+<footer><p><a href="/privacy.html">Privacy</a> <a href="/termini.html">Termini</a> <button id="esci" hidden>Esci</button></p></footer>
 <script>
 const $ = id => document.getElementById(id);
 const dici = t => $('stato').textContent = t;
