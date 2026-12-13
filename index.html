@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controcampo</title>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.js"></script>
+<style>
+body{margin:auto;max-width:52rem;padding:1rem;background:#101a29;color:#edf2f7;font:1rem/1.5 system-ui,sans-serif}
+video{width:100%;aspect-ratio:16/9;background:#000;object-fit:contain}
+#spalla{max-width:16rem}
+button{font:inherit;font-weight:600;padding:.6rem 1rem;border:0;border-radius:.4rem;margin:0 .5rem .5rem 0;cursor:pointer}
+a{color:#fff}
+</style>
+</head>
+<body>
+<h1>Controcampo</h1>
+<p>Usa le cuffie. Per provare in due, apri la camera e manda il link alla tua spalla.</p>
+<video id="io" autoplay muted playsinline></video>
+<video id="spalla" autoplay playsinline hidden></video>
+<p>
+<button id="entra">Apri camera ed entra</button>
+<button id="copia">Copia il link di invito</button>
+<button id="rec" hidden>Registra</button>
+<a id="scarica" hidden>Scarica il take</a>
+</p>
+<video id="take" controls playsinline hidden></video>
+<p id="stato" role="status"></p>
+<script>
+const $ = id => document.getElementById(id);
+const dici = t => $('stato').textContent = t;
+const pagina = new URL(location.href);
+if (!pagina.searchParams.get('stanza')) {
+  pagina.searchParams.set('stanza', crypto.randomUUID().slice(0, 18));
+  history.replaceState(null, '', pagina);
+}
+let audio, mix, camera, reg;
+
+$('copia').onclick = async () => {
+  try { await navigator.clipboard.writeText(location.href); dici('Link copiato.'); }
+  catch (e) { dici('Copia il link dalla barra degli indirizzi.'); }
+};
+
+$('entra').onclick = async () => {
+  $('entra').disabled = true;
+  try {
+    audio = new AudioContext();
+    mix = audio.createMediaStreamDestination();
+    const r = await fetch('/api/token?stanza=' + pagina.searchParams.get('stanza'));
+    const dati = await r.json();
+    if (!r.ok) throw new Error(dati.errore);
+    const room = new LivekitClient.Room();
+    const unisci = traccia => audio.createMediaStreamSource(new MediaStream([traccia])).connect(mix);
+    room.on('trackSubscribed', t => {
+      if (t.kind === 'video') { t.attach($('spalla')); $('spalla').hidden = false; }
+      else { document.body.append(t.attach()); unisci(t.mediaStreamTrack); }
+    });
+    room.on('participantDisconnected', () => { $('spalla').hidden = true; dici('La spalla è uscita.'); });
+    await room.connect(dati.url, dati.token);
+    await room.startAudio();
+    await room.localParticipant.enableCameraAndMicrophone();
+    for (const p of room.localParticipant.trackPublications.values()) {
+      if (p.track.kind === 'video') { camera = p.track.mediaStreamTrack; p.track.attach($('io')); }
+      else unisci(p.track.mediaStreamTrack);
+    }
+    $('rec').hidden = false;
+    dici('Sei nella stanza.');
+  } catch (e) {
+    $('entra').disabled = false;
+    dici('Non riesco a entrare: ' + e.message);
+  }
+};
+
+$('rec').onclick = () => {
+  if (reg && reg.state === 'recording') return reg.stop();
+  const pezzi = [];
+  reg = new MediaRecorder(new MediaStream([camera, ...mix.stream.getAudioTracks()]));
+  reg.ondataavailable = e => pezzi.push(e.data);
+  reg.onstop = () => {
+    const blob = new Blob(pezzi, { type: reg.mimeType });
+    const url = URL.createObjectURL(blob);
+    $('take').src = url; $('take').hidden = false;
+    $('scarica').href = url;
+    $('scarica').download = 'self-tape.' + (blob.type.includes('mp4') ? 'mp4' : 'webm');
+    $('scarica').hidden = false;
+    $('rec').textContent = 'Registra di nuovo';
+    dici('Take pronto. Scaricalo prima di registrarne un altro.');
+  };
+  reg.start();
+  $('rec').textContent = 'Ferma';
+  dici('Sto registrando.');
+};
+</script>
+</body>
+</html>

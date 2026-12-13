@@ -1,0 +1,1 @@
+{ "name": "controcampo", "private": true, "dependencies": { "livekit-server-sdk": "2.20.1" } }
