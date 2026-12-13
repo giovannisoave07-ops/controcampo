@@ -23,6 +23,7 @@ label{display:grid;gap:.25rem;font-weight:600}input,textarea{font:inherit;border
 video{width:100%;aspect-ratio:16/9;background:#2a2347;border-radius:1.5rem;object-fit:contain}
 .scena{position:relative}#conto{position:absolute;inset:0;display:grid;place-items:center;font-size:8rem;font-weight:800;text-shadow:0 0 1rem #000;pointer-events:none}
 #conto:empty{display:none}.comandi{display:flex;gap:.75rem;flex-wrap:wrap;margin:1rem 0}
+select{font:inherit;border-radius:.75rem;padding:.6rem;max-width:18rem}meter{width:12rem;height:2.5rem}
 </style>
 </head>
 <body>
@@ -55,7 +56,12 @@ video{width:100%;aspect-ratio:16/9;background:#2a2347;border-radius:1.5rem;objec
 <div class="stretta"><video id="spalla" autoplay playsinline hidden></video>
 <label>Copione (lo vedi solo tu)<textarea rows="12" placeholder="Incolla qui le battute"></textarea></label></div>
 </div>
-<div class="comandi"><button id="entra">Apri camera ed entra</button><button id="copia">Invita una spalla</button><button id="rec" hidden>Ciak, registra</button></div>
+<div class="comandi">
+<label>Camera<select id="cam"></select></label>
+<label>Microfono<select id="mic"></select></label>
+<label>Livello voce<meter id="livello" min="0" max="1" value="0"></meter></label>
+</div>
+<div class="comandi"><button id="prova">Controlla camera e microfono</button><button id="entra">Entra nella stanza</button><button id="copia">Invita una spalla</button><button id="rec" hidden>Ciak, registra</button></div>
 <p id="stato" role="status"></p>
 <h2>I tuoi take</h2>
 <p>Restano qui finché non chiudi la pagina: scarica quelli che vuoi tenere.</p>
@@ -110,6 +116,41 @@ $('copia').onclick = async () => {
   catch (e) { dici('Copia il link dalla barra degli indirizzi.'); }
 };
 
+let prova, contesto;
+function fermaProva() {
+  if (prova) prova.getTracks().forEach(t => t.stop());
+  if (contesto) contesto.close();
+  prova = contesto = null;
+}
+async function provaDispositivi() {
+  fermaProva();
+  const scelta = id => $(id).value ? { deviceId: { exact: $(id).value } } : {};
+  try {
+    prova = await navigator.mediaDevices.getUserMedia({
+      video: { ...scelta('cam'), width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: scelta('mic') });
+  } catch (e) { return dici('Non riesco ad aprire camera o microfono: controlla i permessi e riprova.'); }
+  $('io').srcObject = prova;
+  const tutti = await navigator.mediaDevices.enumerateDevices();
+  for (const [id, tipo, traccia] of [['cam', 'videoinput', prova.getVideoTracks()[0]], ['mic', 'audioinput', prova.getAudioTracks()[0]]]) {
+    $(id).textContent = '';
+    for (const d of tutti.filter(d => d.kind === tipo)) $(id).add(new Option(d.label || tipo, d.deviceId));
+    $(id).value = traccia.getSettings().deviceId;
+  }
+  contesto = new AudioContext();
+  const analisi = contesto.createAnalyser();
+  contesto.createMediaStreamSource(prova).connect(analisi);
+  const campioni = new Uint8Array(analisi.fftSize), mio = contesto;
+  (function misura() {
+    if (contesto !== mio) return;
+    analisi.getByteTimeDomainData(campioni);
+    $('livello').value = Math.min(1, Math.max(...campioni.map(v => Math.abs(v - 128))) / 100);
+    requestAnimationFrame(misura);
+  })();
+  dici('Controlla inquadratura e voce. La spalla non ti vede finché non entri.');
+}
+$('prova').onclick = $('cam').onchange = $('mic').onchange = provaDispositivi;
+
 $('entra').onclick = async () => {
   $('entra').disabled = true;
   try {
@@ -127,7 +168,11 @@ $('entra').onclick = async () => {
     room.on('participantDisconnected', () => { $('spalla').hidden = true; dici('La spalla è uscita.'); });
     await room.connect(dati.url, dati.token);
     await room.startAudio();
-    await room.localParticipant.enableCameraAndMicrophone();
+    const cam = $('cam').value, mic = $('mic').value;
+    fermaProva();
+    await room.localParticipant.setCameraEnabled(true, { deviceId: cam || undefined, resolution: { width: 1920, height: 1080 } });
+    await room.localParticipant.setMicrophoneEnabled(true, { deviceId: mic || undefined });
+    $('cam').disabled = $('mic').disabled = $('prova').disabled = true;
     for (const p of room.localParticipant.trackPublications.values()) {
       if (p.track.kind === 'video') { camera = p.track.mediaStreamTrack; p.track.attach($('io')); }
       else unisci(p.track.mediaStreamTrack);
@@ -143,7 +188,7 @@ $('entra').onclick = async () => {
 $('rec').onclick = async () => {
   if (reg && reg.state === 'recording') return reg.stop();
   const pezzi = [];
-  reg = new MediaRecorder(new MediaStream([camera, ...mix.stream.getAudioTracks()]));
+  reg = new MediaRecorder(new MediaStream([camera, ...mix.stream.getAudioTracks()]), { videoBitsPerSecond: 8000000 });
   reg.ondataavailable = e => pezzi.push(e.data);
   reg.onstop = () => {
     const blob = new Blob(pezzi, { type: reg.mimeType });
