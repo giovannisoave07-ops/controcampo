@@ -7,6 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:auto;max-width:76rem;padding:1.25rem;background:#17132b;color:#f6f2ff;font:1rem/1.5 'Bricolage Grotesque',system-ui,sans-serif}
@@ -25,10 +26,43 @@ video{width:100%;aspect-ratio:16/9;background:#2a2347;border-radius:1.5rem;objec
 .scena{position:relative}#conto{position:absolute;inset:0;display:grid;place-items:center;font-size:8rem;font-weight:800;text-shadow:0 0 1rem #000;pointer-events:none}
 #conto:empty{display:none}.comandi{display:flex;gap:.75rem;flex-wrap:wrap;margin:1rem 0}
 select{font:inherit;border-radius:.75rem;padding:.6rem;max-width:18rem}meter{width:12rem;height:2.5rem}
+nav{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.75rem;padding-bottom:1rem;border-bottom:1px solid #3a3260}
+nav span{display:flex;gap:.5rem;font-size:1rem}nav span a{padding:.4rem 1rem;border-radius:2rem;background:#2a2347;font-weight:600}
+nav span a[aria-current]{background:#f6f2ff;color:#17132b}
+h1{letter-spacing:-.02em}.sezione{margin-top:3.5rem}
+.porta{transition:transform .2s}.porta:hover,.porta:focus-visible{transform:translateY(-.5rem)}
+.passi{list-style:none;padding:0;margin-top:3rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem}
+.passi li{background:#2a2347;border-radius:1.5rem;padding:1.5rem;margin:0}.passi strong{display:block;font-size:1.5rem;color:#ffc24a}
+#fissa{background:#2a2347;color:#f6f2ff;border-radius:1.5rem;padding:1.75rem}
+.riga{border-left:.4rem solid #ffc24a}#lista .riga{border-color:#35d0ba}.riga h2{font-size:1.35rem}
+footer{margin-top:4rem;border-top:1px solid #3a3260;color:#cfc6ea}
+@media(max-width:40rem){.porta{min-height:18rem;border-radius:10rem 10rem 1.5rem 1.5rem}.porta h2{font-size:2.6rem}button{width:100%;justify-content:center}}
+@media(prefers-reduced-motion:reduce){.porta{transition:none}}
+html{background:#08090b}
+body{background:radial-gradient(ellipse 45rem 38rem at 0 0,#ffb4542e,transparent 70%) no-repeat,transparent;min-height:100vh}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.07;z-index:10;
+background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E")}
+h1,h2,.marchio,.passi strong{font-family:Oswald,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.02em}
+.porte{grid-template-columns:1fr}
+.porta,.porta+.porta{aspect-ratio:2.39/1;min-height:14rem;border-radius:.25rem;color:#fff;justify-content:flex-end;align-items:flex-start;text-align:left;
+border:solid #000;border-width:1.5rem 0;outline:1px solid #3a3d44;background:linear-gradient(105deg,#e08a2e,#6b2d14 40%,#0d0f14 85%)}
+.porta+.porta{background:linear-gradient(255deg,#2f9aa8,#123c52 40%,#0d0f14 85%)}
+.porta h2{font-size:clamp(2.2rem,7vw,4.5rem);margin:0}.porta p{margin:0}
+.passi li,#fissa,.riga,nav span a{background:#15171c;border-radius:.4rem}nav,footer{border-color:#2b2e35}
+#crea{background:#ffb454;border-radius:.4rem;padding-top:1.75rem}button,a.scarica,nav span a{border-radius:.3rem}#rec{background:#e3352b;color:#fff}
+video{border-radius:.3rem;background:#000}
+.mirino{position:absolute;inset:1.5rem 2rem;pointer-events:none;font:700 1rem Oswald,system-ui,sans-serif;text-shadow:0 0 .4rem #000;
+--l:linear-gradient(#fff 0 0);background:var(--l) 0 0/2rem 2px,var(--l) 0 0/2px 2rem,var(--l) 100% 0/2rem 2px,var(--l) 100% 0/2px 2rem,var(--l) 0 100%/2rem 2px,var(--l) 0 100%/2px 2rem,var(--l) 100% 100%/2rem 2px,var(--l) 100% 100%/2px 2rem;background-repeat:no-repeat}
+.mirino span{position:absolute;top:.5rem;left:.75rem}.mirino.acceso span::before{content:"";display:inline-block;width:.8rem;height:.8rem;margin-right:.4rem;border-radius:50%;background:#e3352b}
+.ciak{position:fixed;inset:0;z-index:20;display:grid;place-content:center;background:#08090b;pointer-events:none;animation:via .4s 1.3s forwards}
+.asta,.tavola{width:16rem;border:2px solid #fff}.asta{height:2.5rem;background:repeating-linear-gradient(115deg,#fff 0 1.5rem,#000 1.5rem 3rem);transform-origin:left bottom;transform:rotate(-28deg);animation:batti .25s .7s ease-in forwards}
+.tavola{padding:2rem 1rem;text-align:center;font:700 1.8rem Oswald,system-ui,sans-serif;background:#111}
+@keyframes batti{to{transform:rotate(0)}}@keyframes via{to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.ciak{display:none}}
 </style>
 </head>
 <body>
-<nav><a href="/">Controcampo</a></nav>
+<nav><a class="marchio" href="/">Controcampo</a><span><a href="/?sala=prove">Sala Prove</a><a href="/?sala=english">Sala English</a></span></nav>
 <main id="ingresso" hidden>
 <h1>Entra in scena.<br>Qualcuno ti dà la battuta.</h1>
 <p>Scegli dove entrare. Gratis.</p>
@@ -36,6 +70,7 @@ select{font:inherit;border-radius:.75rem;padding:.6rem;max-width:18rem}meter{wid
 <a class="porta" href="/?sala=prove"><h2>Sala Prove</h2><p>Trova una stanza aperta, o creane una tua.</p></a>
 <a class="porta" href="/?sala=english"><h2>Sala English</h2><p>Rehearse and tape in English.</p></a>
 </div>
+<ol class="passi"><li><strong>Scegli</strong>Entra in una stanza aperta o fissa un appuntamento.</li><li><strong>Prova</strong>La tua spalla ti dà le battute in video.</li><li><strong>Registra</strong>Fai il take e scaricalo.</li></ol>
 </main>
 <main id="accesso" hidden>
 <h1>Entra in sala</h1>
@@ -48,8 +83,20 @@ select{font:inherit;border-radius:.75rem;padding:.6rem;max-width:18rem}meter{wid
 </main>
 <main id="sala" hidden>
 <h1 id="titolo"></h1>
+<h2>Appuntamenti</h2>
 <div class="due">
-<div class="larga"><p><strong>Stanze aperte</strong></p><div id="lista" aria-live="polite">Carico le stanze…</div></div>
+<div class="larga" id="appuntamenti" aria-live="polite"></div>
+<form class="stretta" id="fissa" >
+<label>Il tuo nome<input name="nome" required maxlength="40"></label>
+<label>Quando<input type="datetime-local" name="quando" required></label>
+<label>Cosa ti serve<input name="note" required maxlength="200"></label>
+<button>Pubblica appuntamento</button>
+<p id="avviso" role="status"></p>
+</form>
+</div>
+<h2 class="sezione">Subito, adesso</h2>
+<div class="due">
+<div class="larga"><div id="lista" aria-live="polite">Carico le stanze…</div></div>
 <form class="stretta" id="crea">
 <h2>Crea la tua stanza</h2>
 <label>Nome della stanza<input name="nome" required maxlength="60" placeholder="Es. La stanza di Luca"></label>
@@ -58,22 +105,11 @@ select{font:inherit;border-radius:.75rem;padding:.6rem;max-width:18rem}meter{wid
 <p id="errore" role="alert"></p>
 </form>
 </div>
-<h2 style="margin-top:2.5rem">Appuntamenti</h2>
-<div class="due">
-<div class="larga" id="appuntamenti" aria-live="polite"></div>
-<form class="stretta" id="fissa" style="border-radius:1.5rem;padding:1.75rem">
-<label>Il tuo nome<input name="nome" required maxlength="40"></label>
-<label>Quando<input type="datetime-local" name="quando" required></label>
-<label>Cosa ti serve<input name="note" required maxlength="200"></label>
-<button>Pubblica appuntamento</button>
-<p id="avviso" role="status"></p>
-</form>
-</div>
 </main>
 <main id="studio" hidden>
 <p>Usa le cuffie.</p>
 <div class="due">
-<div class="larga scena"><video id="io" autoplay muted playsinline></video><div id="conto" aria-live="assertive"></div></div>
+<div class="larga scena"><video id="io" autoplay muted playsinline></video><div class="mirino" id="mirino"><span id="tempo">00:00</span></div><div id="conto" aria-live="assertive"></div></div>
 <div class="stretta"><video id="spalla" autoplay playsinline hidden></video>
 <label>Copione (lo vedi solo tu)<textarea rows="12" placeholder="Incolla qui le battute"></textarea></label></div>
 </div>
@@ -95,6 +131,15 @@ const dici = t => $('stato').textContent = t;
 const pagina = new URL(location.href);
 const sala = pagina.searchParams.get('sala');
 const stanza = pagina.searchParams.get('stanza');
+let visto = false;
+try { visto = sessionStorage.getItem('sipario'); sessionStorage.setItem('sipario', '1'); } catch (e) {}
+if (!sala && !stanza && !visto) {
+  const ciak = document.createElement('div');
+  ciak.className = 'ciak';
+  ciak.setAttribute('aria-hidden', 'true');
+  ciak.innerHTML = '<div class="asta"></div><div class="tavola">CONTROCAMPO</div>';
+  document.body.append(ciak);
+}
 let db, partner;
 async function intestazioni() {
   const { data } = await db.auth.getSession();
@@ -150,6 +195,7 @@ $('fissa').onsubmit = async e => {
   if (!error) { e.target.reset(); agenda(); }
 };
 async function avvio() {
+  if (sala) document.querySelector('nav a[href="/?sala=' + (sala === 'english' ? 'english' : 'prove') + '"]').setAttribute('aria-current', 'page');
   const c = await (await fetch('/api/config')).json();
   db = supabase.createClient(c.url, c.key);
   const { data } = await db.auth.getSession();
@@ -313,6 +359,13 @@ $('rec').onclick = async () => {
   $('conto').textContent = '';
   $('rec').disabled = false;
   reg.start();
+  const inizio = Date.now(), corrente = reg;
+  $('mirino').classList.add('acceso');
+  const orologio = setInterval(() => {
+    if (corrente.state !== 'recording') { clearInterval(orologio); $('mirino').classList.remove('acceso'); return; }
+    const t = Math.floor((Date.now() - inizio) / 1000);
+    $('tempo').textContent = 'REC ' + String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  }, 250);
   $('rec').textContent = 'Ferma';
   dici('Sto registrando.');
 };
