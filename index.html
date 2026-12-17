@@ -131,10 +131,14 @@ video{border-radius:1.5rem}
 <label>Livello voce<meter id="livello" min="0" max="1" value="0"></meter></label>
 </div>
 <div class="comandi"><button id="prova">Controlla camera e microfono</button><button id="entra">Entra nella stanza</button><button id="copia">Invita una spalla</button><button id="rec" hidden>Ciak, registra</button><button id="segnala" hidden>Segnala</button></div>
+<label style="display:flex;gap:.5rem;align-items:center;font-weight:400"><input type="checkbox" id="auto" checked style="width:auto"> Invia ogni take anche alla spalla, appena lo registri</label>
 <p id="stato" role="status"></p>
 <h2>I tuoi take</h2>
-<p>Restano qui finché non chiudi la pagina: scarica quelli che vuoi tenere.</p>
+<p id="nota-take">I take restano salvati su questo dispositivo, anche dopo aver ricaricato la pagina. Non vengono caricati sul sito.</p>
 <ol id="elenco"></ol>
+<div id="dalla-spalla" hidden><h2>Take della spalla</h2>
+<p>Li vedi solo finché siete nella stanza. Scaricali se vuoi tenerli.</p>
+<ol id="ricevuti"></ol></div>
 </main>
 <footer><p><a href="/privacy.html">Privacy</a> <a href="/termini.html">Termini</a> <button id="esci" hidden>Esci</button></p></footer>
 <script>
@@ -265,7 +269,74 @@ $('crea').onsubmit = async e => {
     location.href = '/?stanza=' + d.id;
   } catch (x) { $('errore').textContent = x.message; bottone.disabled = false; }
 };
-let audio, mix, camera, reg;
+let audio, mix, camera, reg, stanzaLK, memoriaOk = true, contatore = 0;
+const apri = () => new Promise((ok, no) => {
+  const r = indexedDB.open('controcampo', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('take', { keyPath: 'id', autoIncrement: true });
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => no(r.error);
+});
+async function salva(blob) {
+  try {
+    const d = await apri();
+    return await new Promise((ok, no) => {
+      const t = d.transaction('take', 'readwrite'), q = t.objectStore('take').add({ blob, data: Date.now() });
+      t.oncomplete = () => ok(q.result); t.onerror = () => no(t.error);
+    });
+  } catch (e) {
+    memoriaOk = false;
+    $('nota-take').textContent = 'Attenzione: questo browser non salva i take. Scaricali prima di chiudere la pagina.';
+    return null;
+  }
+}
+async function elenca() {
+  try {
+    const d = await apri();
+    return await new Promise((ok, no) => { const q = d.transaction('take').objectStore('take').getAll(); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+  } catch (e) { return []; }
+}
+async function elimina(id) {
+  try { const d = await apri(); d.transaction('take', 'readwrite').objectStore('take').delete(id); } catch (e) {}
+}
+const estensione = blob => blob.type.includes('mp4') ? '.mp4' : '.webm';
+function riquadro(blob, nome) {
+  const li = document.createElement('li');
+  const v = document.createElement('video');
+  v.src = URL.createObjectURL(blob); v.controls = true; v.playsInline = true;
+  const link = document.createElement('a');
+  link.href = v.src; link.className = 'scarica'; link.textContent = 'Scarica';
+  link.download = nome + estensione(blob);
+  li.append(v, link);
+  return li;
+}
+function aggiungiTake(t, nuovo) {
+  contatore++;
+  const li = riquadro(t.blob, 'take-' + contatore);
+  const mb = Math.round(t.blob.size / 1048576);
+  const manda = document.createElement('button');
+  manda.textContent = 'Mandalo alla spalla (' + mb + ' MB)';
+  const invia = async () => {
+    if (!stanzaLK || stanzaLK.remoteParticipants.size === 0) return dici('La spalla non è nella stanza.');
+    manda.disabled = true;
+    try {
+      await stanzaLK.localParticipant.sendFile(new File([t.blob], 'take' + estensione(t.blob), { type: t.blob.type }),
+        { topic: 'take', onProgress: p => manda.textContent = 'Invio ' + Math.round(p * 100) + '%' });
+      manda.textContent = 'Inviato';
+    } catch (e) { manda.textContent = 'Invio non riuscito, riprova'; manda.disabled = false; }
+  };
+  manda.onclick = invia;
+  if (nuovo && $('auto').checked && stanzaLK && stanzaLK.remoteParticipants.size) invia();
+  const via = document.createElement('button');
+  via.textContent = 'Elimina';
+  via.onclick = () => { if (confirm('Eliminare questo take dal dispositivo?')) { if (t.id != null) elimina(t.id); li.remove(); } };
+  li.append(manda, via);
+  $('elenco').append(li);
+}
+function aggiungiRicevuto(blob, nome) {
+  $('dalla-spalla').hidden = false;
+  $('ricevuti').append(riquadro(blob, 'take-della-spalla-' + ($('ricevuti').children.length + 1)));
+}
+if (stanza) elenca().then(tutti => tutti.forEach(aggiungiTake));
 
 $('copia').onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); dici('Link copiato.'); }
@@ -316,7 +387,23 @@ $('entra').onclick = async () => {
     const dati = await r.json();
     if (!r.ok) throw new Error(dati.errore);
     const room = new LivekitClient.Room();
-    const unisci = traccia => audio.createMediaStreamSource(new MediaStream([traccia])).connect(mix);
+    stanzaLK = room;
+    const unisci = traccia => {
+      const sorgente = audio.createMediaStreamSource(new MediaStream([traccia]));
+      const taglio = audio.createBiquadFilter();
+      taglio.type = 'highpass'; taglio.frequency.value = 90;
+      const comp = audio.createDynamicsCompressor();
+      comp.threshold.value = -24; comp.ratio.value = 3;
+      const guadagno = audio.createGain();
+      guadagno.gain.value = 1.2;
+      sorgente.connect(taglio); taglio.connect(comp); comp.connect(guadagno); guadagno.connect(mix);
+    };
+    room.registerByteStreamHandler('take', async (lettore, mittente) => {
+      const parti = await lettore.readAll();
+      const blob = new Blob(parti, { type: lettore.info.mimeType || 'video/webm' });
+      aggiungiRicevuto(blob, lettore.info.name);
+      dici('Hai ricevuto un take dalla spalla.');
+    });
     room.on('trackSubscribed', t => {
       if (t.kind === 'video') { t.attach($('spalla')); $('spalla').hidden = false; }
       else { document.body.append(t.attach()); unisci(t.mediaStreamTrack); }
@@ -330,7 +417,7 @@ $('entra').onclick = async () => {
     const cam = $('cam').value, mic = $('mic').value;
     fermaProva();
     await room.localParticipant.setCameraEnabled(true, { deviceId: cam || undefined, resolution: { width: 1920, height: 1080 } });
-    await room.localParticipant.setMicrophoneEnabled(true, { deviceId: mic || undefined });
+    await room.localParticipant.setMicrophoneEnabled(true, { deviceId: mic || undefined, echoCancellation: true, noiseSuppression: true, autoGainControl: true });
     $('cam').disabled = $('mic').disabled = $('prova').disabled = true;
     for (const p of room.localParticipant.trackPublications.values()) {
       if (p.track.kind === 'video') { camera = p.track.mediaStreamTrack; p.track.attach($('io')); }
@@ -347,19 +434,11 @@ $('entra').onclick = async () => {
 $('rec').onclick = async () => {
   if (reg && reg.state === 'recording') return reg.stop();
   const pezzi = [];
-  reg = new MediaRecorder(new MediaStream([camera, ...mix.stream.getAudioTracks()]), { videoBitsPerSecond: 8000000 });
+  reg = new MediaRecorder(new MediaStream([camera, ...mix.stream.getAudioTracks()]), { videoBitsPerSecond: 6000000 });
   reg.ondataavailable = e => pezzi.push(e.data);
   reg.onstop = () => {
     const blob = new Blob(pezzi, { type: reg.mimeType });
-    const url = URL.createObjectURL(blob);
-    const li = document.createElement('li');
-    const v = document.createElement('video');
-    v.src = url; v.controls = true; v.playsInline = true;
-    const link = document.createElement('a');
-    link.href = url; link.className = 'scarica'; link.textContent = 'Scarica questo take';
-    link.download = 'take-' + ($('elenco').children.length + 1) + (blob.type.includes('mp4') ? '.mp4' : '.webm');
-    li.append(v, link);
-    $('elenco').append(li);
+    salva(blob).then(id => aggiungiTake({ id, blob, data: Date.now() }, true));
     $('rec').textContent = 'Registra di nuovo';
     dici('Take pronto, lo trovi qui sotto.');
   };
@@ -381,7 +460,7 @@ $('rec').onclick = async () => {
   $('rec').textContent = 'Ferma';
   dici('Sto registrando.');
 };
-window.onbeforeunload = e => { if ($('elenco').children.length) e.preventDefault(); };
+window.onbeforeunload = e => { if (!memoriaOk && $('elenco').children.length) e.preventDefault(); };
 </script>
 </body>
 </html>
