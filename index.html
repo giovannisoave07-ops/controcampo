@@ -132,6 +132,7 @@ video{border-radius:1.5rem}
 </div>
 <div class="comandi"><button id="prova">Controlla camera e microfono</button><button id="entra">Entra nella stanza</button><button id="copia">Invita una spalla</button><button id="rec" hidden>Ciak, registra</button><button id="segnala" hidden>Segnala</button></div>
 <label style="display:flex;gap:.5rem;align-items:center;font-weight:400"><input type="checkbox" id="auto" checked style="width:auto"> Invia ogni take anche alla spalla, appena lo registri</label>
+<p id="presenza" role="status"><strong>Presenti:</strong> nessuno, non sei ancora entrato.</p>
 <p id="stato" role="status"></p>
 <h2>I tuoi take</h2>
 <p id="nota-take">I take restano salvati su questo dispositivo, anche dopo aver ricaricato la pagina. Non vengono caricati sul sito.</p>
@@ -269,6 +270,11 @@ $('crea').onsubmit = async e => {
     location.href = '/?stanza=' + d.id;
   } catch (x) { $('errore').textContent = x.message; bottone.disabled = false; }
 };
+function presenza() {
+  if (!stanzaLK) return;
+  const n = stanzaLK.remoteParticipants.size;
+  $('presenza').textContent = 'Presenti: tu' + (n ? ' + ' + n + (n === 1 ? ' altra persona' : ' altre persone') : ', da solo') + '.';
+}
 let audio, mix, camera, reg, stanzaLK, memoriaOk = true, contatore = 0;
 const apri = () => new Promise((ok, no) => {
   const r = indexedDB.open('controcampo', 1);
@@ -316,13 +322,15 @@ function aggiungiTake(t, nuovo) {
   const manda = document.createElement('button');
   manda.textContent = 'Mandalo alla spalla (' + mb + ' MB)';
   const invia = async () => {
-    if (!stanzaLK || stanzaLK.remoteParticipants.size === 0) return dici('La spalla non è nella stanza.');
+    if (!stanzaLK) return dici('Prima premi "Entra nella stanza": poi potrai inviare il take.');
+    if (stanzaLK.remoteParticipants.size === 0) return dici('Nella stanza ci sei solo tu: la spalla non è ancora entrata.');
     manda.disabled = true;
     try {
       await stanzaLK.localParticipant.sendFile(new File([t.blob], 'take' + estensione(t.blob), { type: t.blob.type }),
         { topic: 'take', onProgress: p => manda.textContent = 'Invio ' + Math.round(p * 100) + '%' });
       manda.textContent = 'Inviato';
-    } catch (e) { manda.textContent = 'Invio non riuscito, riprova'; manda.disabled = false; }
+      dici('Take inviato alla spalla.');
+    } catch (e) { manda.textContent = 'Invio non riuscito, riprova'; manda.disabled = false; dici('Errore nell\'invio: ' + (e && e.message || e)); }
   };
   manda.onclick = invia;
   if (nuovo && $('auto').checked && stanzaLK && stanzaLK.remoteParticipants.size) invia();
@@ -408,11 +416,12 @@ $('entra').onclick = async () => {
       if (t.kind === 'video') { t.attach($('spalla')); $('spalla').hidden = false; }
       else { document.body.append(t.attach()); unisci(t.mediaStreamTrack); }
     });
-    room.on('participantConnected', p => partner = p.identity);
-    room.on('participantDisconnected', () => { $('spalla').hidden = true; dici('La spalla è uscita.'); });
+    room.on('participantConnected', p => { partner = p.identity; presenza(); });
+    room.on('participantDisconnected', () => { presenza(); $('spalla').hidden = true; dici('La spalla è uscita.'); });
     await room.connect(dati.url, dati.token);
     await room.startAudio();
     room.remoteParticipants.forEach(p => partner = p.identity);
+    presenza();
     $('segnala').hidden = false;
     const cam = $('cam').value, mic = $('mic').value;
     fermaProva();
